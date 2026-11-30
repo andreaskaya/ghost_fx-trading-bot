@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ghost FX — Dashboard</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0d1117;
+    color: #e6edf3;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+  }
+  .hidden { display: none !important; }
+
+  /* ---------- Écran de connexion ---------- */
+  .login-wrap {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    min-height: 100vh; padding: 24px;
+  }
+  .login-card {
+    background: #161b22; border: 1px solid #30363d;
+    border-radius: 12px; padding: 40px 32px; width: 100%; max-width: 420px;
+  }
+  .login-card h1 { font-size: 20px; margin-bottom: 24px; text-align: center; }
+  .login-icon { text-align: center; font-size: 42px; margin-bottom: 12px; }
+  label { display: block; font-size: 13px; color: #8b949e; margin: 14px 0 6px; }
+  input {
+    width: 100%; padding: 10px 12px; border-radius: 8px;
+    border: 1px solid #30363d; background: #0d1117; color: #e6edf3;
+    font-size: 14px;
+  }
+  input:focus { outline: none; border-color: #00E5A0; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 20px; border: none; border-radius: 8px;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    transition: opacity .15s;
+  }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-primary { background: #00E5A0; color: #04211a; width: 100%; margin-top: 24px; }
+  .btn-danger { background: #f85149; color: #fff; }
+  .btn-neutral { background: #21262d; color: #e6edf3; border: 1px solid #30363d; }
+  .error { color: #f85149; font-size: 13px; margin-top: 14px; text-align: center; }
+
+  /* ---------- Dashboard ---------- */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 24px; background: #161b22; border-bottom: 1px solid #30363d;
+  }
+  .topbar h1 { font-size: 18px; }
+  .topbar h1 span { color: #00E5A0; }
+  .topbar-actions { display: flex; gap: 10px; }
+  .topbar-actions .btn { padding: 8px 14px; font-size: 13px; }
+
+  .container { max-width: 960px; margin: 0 auto; padding: 24px; }
+
+  .card {
+    background: #161b22; border: 1px solid #30363d;
+    border-radius: 12px; padding: 20px; margin-bottom: 16px;
+  }
+  .status-row { display: flex; align-items: center; gap: 16px; }
+  .status-dot {
+    width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0;
+    background: #f85149;
+  }
+  .status-dot.on { background: #00E5A0; box-shadow: 0 0 10px #00E5A0; }
+  .status-title { font-size: 18px; font-weight: 700; }
+  .status-msg { font-size: 12px; color: #8b949e; margin-top: 4px; }
+
+  .kpi-row { display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+  .kpi { flex: 1; min-width: 140px; }
+  .kpi .label { font-size: 12px; color: #8b949e; margin-bottom: 6px; }
+  .kpi .value { font-size: 22px; font-weight: 700; }
+  .kpi .value.pos { color: #00E5A0; }
+  .kpi .value.neg { color: #f85149; }
+
+  .actions-row { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+  .actions-row .btn { flex: 1; min-width: 140px; }
+
+  .section-title { font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+  .positions { display: flex; flex-direction: column; gap: 10px; }
+  .pos-card {
+    background: #161b22; border: 1px solid #30363d;
+    border-radius: 12px; padding: 14px 18px;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  .pos-dir {
+    width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 16px;
+  }
+  .pos-dir.buy { background: #00E5A0; color: #04211a; }
+  .pos-dir.sell { background: #f85149; color: #fff; }
+  .pos-main { flex: 1; min-width: 200px; }
+  .pos-sym { font-weight: 600; font-size: 15px; }
+  .pos-sub { font-size: 12px; color: #8b949e; margin-top: 2px; }
+  .pos-pnl { font-weight: 700; font-size: 16px; }
+  .pos-pnl.pos { color: #00E5A0; }
+  .pos-pnl.neg { color: #f85149; }
+  .empty {
+    text-align: center; color: #8b949e; padding: 28px;
+    border: 1px dashed #30363d; border-radius: 12px;
+  }
+  .conn-error { color: #f85149; text-align: center; padding: 12px; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<!-- ================= Connexion ================= -->
+<div class="login-wrap" id="loginScreen">
+  <div class="login-card">
+    <div class="login-icon">🔒</div>
+    <h1>Ghost FX — Connexion</h1>
+    <label for="serverUrl">Adresse du serveur du robot</label>
+    <input type="url" id="serverUrl" placeholder="http://ip-de-votre-vps:8000" autocomplete="off">
+    <label for="apiKey">Clé API</label>
+    <input type="password" id="apiKey" placeholder="Clé API du serveur" autocomplete="off">
+    <div class="error hidden" id="loginError"></div>
+    <button class="btn btn-primary" id="connectBtn">🔗 Se connecter</button>
+  </div>
+</div>
+
+<!-- ================= Dashboard ================= -->
+<div id="dashboard" class="hidden">
+  <div class="topbar">
+    <h1>👻 Ghost <span>FX</span></h1>
+    <div class="topbar-actions">
+      <button class="btn btn-danger" id="closeAllBtn" title="Fermer toutes les positions">🚨 Tout fermer</button>
+      <button class="btn btn-neutral" id="refreshBtn" title="Rafraîchir">🔄</button>
+      <button class="btn btn-neutral" id="logoutBtn" title="Déconnexion">⏻</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="conn-error hidden" id="connError">⚠️ Serveur injoignable — nouvelle tentative en cours…</div>
+
+    <div class="card">
+      <div class="status-row">
+        <div class="status-dot" id="statusDot"></div>
+        <div>
+          <div class="status-title" id="statusTitle">Robot ARRÊTÉ</div>
+          <div class="status-msg" id="statusMsg">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="card kpi">
+        <div class="label">Balance</div>
+        <div class="value" id="kpiBalance">—</div>
+      </div>
+      <div class="card kpi">
+        <div class="label">Equity</div>
+        <div class="value" id="kpiEquity">—</div>
+      </div>
+      <div class="card kpi">
+        <div class="label">P&L flottant</div>
+        <div class="value" id="kpiPnl">—</div>
+      </div>
+    </div>
+
+    <div class="actions-row">
+      <button class="btn btn-danger" id="stopBtn">⏹️ Arrêter le robot</button>
+      <button class="btn btn-primary" id="startBtn">▶️ Démarrer le robot</button>
+    </div>
+
+    <div class="section-title" id="posSectionTitle">Positions ouvertes (0)</div>
+    <div class="positions" id="positionsList"></div>
+  </div>
+</div>
+
+<script>
+  // ---------------- État & helpers ----------------
+  const LS_KEY = 'ghostfx_credentials';
+  let serverUrl = '';
+  let apiKey = '';
+  let refreshTimer = null;
+  let busy = false;
+
+  const $ = (id) => document.getElementById(id);
+
+  function api(path, method = 'GET') {
+    return fetch(serverUrl + path, {
+      method,
+      headers: { 'X-API-Key': apiKey },
+    });
+  }
+
+  function fmtMoney(v) {
+    if (v === null || v === undefined) return '—';
+    return Number(v).toFixed(2) + ' $';
+  }
+
+  function fmtSigned(v) {
+    if (v === null || v === undefined) return '—';
+    const n = Number(v);
+    return (n >= 0 ? '+' : '') + n.toFixed(2) + ' $';
+  }
+
+  // ---------------- Connexion ----------------
+  async function connect() {
+    serverUrl = $('serverUrl').value.trim().replace(/\/+$/, '');
+    apiKey = $('apiKey').value.trim();
+    const err = $('loginError');
+    err.classList.add('hidden');
+
+    if (!/^https?:\/\//.test(serverUrl)) {
+      err.textContent = 'Entrez une URL valide (http://ip:8000)';
+      err.classList.remove('hidden');
+      return;
+    }
+    if (!apiKey) {
+      err.textContent = 'Entrez la clé API du serveur';
+      err.classList.remove('hidden');
+      return;
+    }
+
+    $('connectBtn').disabled = true;
+    $('connectBtn').textContent = 'Connexion…';
+    try {
+      const r = await api('/ping');
+      if (r.status === 401) throw new Error('badkey');
+      if (!r.ok) throw new Error('unreachable');
+      localStorage.setItem(LS_KEY, JSON.stringify({ serverUrl, apiKey }));
+      showDashboard();
+    } catch (e) {
+      err.textContent = e.message === 'badkey'
+        ? 'Clé API invalide'
+        : 'Serveur injoignable';
+      err.classList.remove('hidden');
+    } finally {
+      $('connectBtn').disabled = false;
+      $('connectBtn').textContent = '🔗 Se connecter';
+    }
+  }
+
+  function logout() {
+    localStorage.removeItem(LS_KEY);
+    stopPolling();
+    $('dashboard').classList.add('hidden');
+    $('loginScreen').classList.remove('hidden');
+  }
+
+  function showDashboard() {
+    $('loginScreen').classList.add('hidden');
+    $('dashboard').classList.remove('hidden');
+    refresh();
+    startPolling();
+  }
+
+  // ---------------- Rafraîchissement ----------------
+  function startPolling() {
+    stopPolling();
+    refreshTimer = setInterval(refresh, 5000);
+  }
+
+  function stopPolling() {
+    if (refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = null;
+  }
+
+  async function refresh() {
+    try {
+      const r = await api('/status');
+      if (r.status === 401) { logout(); return; }
+      if (!r.ok) throw new Error();
+      const s = await r.json();
+      render(s);
+      $('connError').classList.add('hidden');
+    } catch (_) {
+      $('connError').classList.remove('hidden');
+    }
+  }
+
+  function render(s) {
+    // Statut
+    const running = s.running === true;
+    $('statusDot').classList.toggle('on', running);
+    $('statusTitle').textContent = running ? 'Robot ACTIF' : 'Robot ARRÊTÉ';
+    $('statusMsg').textContent = s.message || '—';
+
+    // KPIs
+    $('kpiBalance').textContent = fmtMoney(s.balance);
+    $('kpiEquity').textContent = fmtMoney(s.equity);
+    const pnl = Number(s.total_floating_pnl || 0);
+    const pnlEl = $('kpiPnl');
+    pnlEl.textContent = fmtSigned(pnl);
+    pnlEl.className = 'value ' + (pnl >= 0 ? 'pos' : 'neg');
+
+    // Positions
+    const positions = s.open_positions || [];
+    $('posSectionTitle').textContent = 'Positions ouvertes (' + positions.length + ')';
+    const list = $('positionsList');
+    list.innerHTML = '';
+
+    if (positions.length === 0) {
+      list.innerHTML = '<div class="empty">✅ Aucune position ouverte</div>';
+      return;
+    }
+
+    positions.forEach(p => {
+      const profit = Number(p.profit || 0);
+      const isBuy = p.type === 'buy';
+      const card = document.createElement('div');
+      card.className = 'pos-card';
+      card.innerHTML = `
+        <div class="pos-dir ${isBuy ? 'buy' : 'sell'}">${isBuy ? '↑' : '↓'}</div>
+        <div class="pos-main">
+          <div class="pos-sym">${p.symbol} — ${p.type.toUpperCase()} ${Number(p.volume).toFixed(2)} lots</div>
+          <div class="pos-sub">Entrée : ${Number(p.open_price).toFixed(5)} &nbsp; SL : ${Number(p.sl).toFixed(5)} &nbsp; TP : ${Number(p.tp).toFixed(5)}</div>
+        </div>
+        <div class="pos-pnl ${profit >= 0 ? 'pos' : 'neg'}">${fmtSigned(profit)}</div>
+      `;
+      list.appendChild(card);
+    });
+  }
+
+  // ---------------- Actions ----------------
+  async function action(fn) {
+    if (busy) return;
+    busy = true;
+    try { await fn(); } catch (_) {}
+    await refresh();
+    busy = false;
+  }
+
+  $('connectBtn').addEventListener('click', connect);
+  $('apiKey').addEventListener('keydown', e => { if (e.key === 'Enter') connect(); });
+
+  $('startBtn').addEventListener('click', () => action(() => api('/start', 'POST')));
+  $('stopBtn').addEventListener('click', () => action(() => api('/stop', 'POST')));
+  $('closeAllBtn').addEventListener('click', () => {
+    if (confirm('Fermer TOUTES les positions maintenant ?')) {
+      action(() => api('/close-all', 'POST'));
+    }
+  });
+  $('refreshBtn').addEventListener('click', refresh);
+  $('logoutBtn').addEventListener('click', logout);
+
+  // ---------------- Auto-login ----------------
+  (function init() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+      if (saved && saved.serverUrl && saved.apiKey) {
+        serverUrl = saved.serverUrl;
+        apiKey = saved.apiKey;
+        showDashboard();
+      }
+    } catch (_) {}
+  })();
+</script>
+</body>
+</html>
