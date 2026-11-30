@@ -5,14 +5,14 @@ Robot de trading automatisé en Python avec connexion directe au broker (MetaTra
 ## Architecture
 
 ```
-┌──────────────┐    REST API + clé API    ┌──────────────────────┐      MT5
-│  Site web    │ ◄──────────────────────► │  Serveur (VPS Windows)│ ◄──────► Broker
-│ (navigateur) │  http://ip:8000           │  robot + API FastAPI  │           / Prop firm
-└──────────────┘  header X-API-Key          └──────────────────────┘
+┌─────────────────────────┐  HTTPS   ┌──────────────────────────────┐      MT5
+│ GitHub Pages (dashboard) │ ───────► │ VPS : nginx ─► uvicorn ─► MT5 │ ◄──────► Broker
+│ andreaskaya.github.io    │  X-API-Key │ https://trading.votre-domaine │         / Prop firm
+└─────────────────────────┘          └──────────────────────────────┘
 ```
 
 L'API MetaTrader 5 ne fonctionne que sur Windows : le robot tourne sur un serveur,
-le site web le pilote et le surveille à distance via l'API REST.
+le site web le pilote et le surveille à distance via l'API REST sécurisée.
 
 ## Fonctionnalités
 
@@ -27,6 +27,14 @@ le site web le pilote et le surveille à distance via l'API REST.
 - **SL/TP automatiques** basés sur l'ATR (ratio 2:1)
 - **Dashboard web** (`web/index.html`) : statut temps réel, balance/equity/P&L,
   positions, démarrage/arrêt du robot, fermeture d'urgence, clé API
+
+## Déploiement
+
+- **Dashboard** : hébergé automatiquement sur **GitHub Pages** (workflow
+  `.github/workflows/pages.yml`). Activez Pages dans *Settings → Pages →
+  Source : GitHub Actions*.
+- **Serveur** : VPS Windows avec MT5 + API FastAPI, sécurisée en HTTPS par nginx.
+  Guide complet : [`deploy/HTTPS.md`](deploy/HTTPS.md)
 
 ## Installation
 
@@ -63,12 +71,13 @@ python main.py
 python -c "import secrets; print(secrets.token_hex(32))"
 
 # 2. Définir la clé puis lancer le serveur
+#    En production derrière nginx : --host 127.0.0.1 uniquement
 set GHOSTFX_API_KEY=votre_cle_secrete        # Windows
-uvicorn server.api:app --host 0.0.0.0 --port 8000
+uvicorn server.api:app --host 127.0.0.1 --port 8000
 ```
 
-Ouvrez ensuite `web/index.html` dans un navigateur, entrez
-`http://ip-de-votre-vps:8000` et la clé API.
+Ouvrez ensuite le dashboard GitHub Pages, entrez
+`https://trading.votre-domaine.com` et la clé API.
 
 ## Structure
 
@@ -80,6 +89,11 @@ Ouvrez ensuite `web/index.html` dans un navigateur, entrez
 ├── web/
 │   ├── index.html         # Site web : dashboard de contrôle
 │   └── README.md
+├── deploy/
+│   ├── nginx/ghostfx.conf # Configuration nginx (HTTPS + proxy API)
+│   └── HTTPS.md           # Guide de mise en production sécurisée
+├── .github/workflows/
+│   └── pages.yml          # Déploiement automatique du dashboard sur GitHub Pages
 ├── core/
 │   ├── broker.py          # Interface abstraite broker
 │   ├── risk.py            # Gestion du risque
@@ -95,7 +109,8 @@ Ouvrez ensuite `web/index.html` dans un navigateur, entrez
 - ✅ Toutes les routes API exigent le header `X-API-Key` (comparaison à temps constant)
 - ✅ Le serveur refuse de démarrer si `GHOSTFX_API_KEY` est absente
 - ✅ Clés jamais commitées : `config.yaml` et la clé API restent sur le serveur
-- En production : HTTPS (nginx + Let's Encrypt) et CORS restreint dans `server/api.py`
+- ✅ Production : HTTPS via nginx + Let's Encrypt (voir `deploy/HTTPS.md`),
+  uvicorn limité à `127.0.0.1`, CORS restreint à l'origine GitHub Pages
 
 ## Avertissement
 
