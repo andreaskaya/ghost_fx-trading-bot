@@ -1,0 +1,33 @@
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+
+@dataclass
+class Order:
+    symbol: str
+    side: str          # "buy" | "sell"
+    volume: float
+    sl: float
+    tp: float
+    comment: str = ""
+
+class BrokerConnector(ABC):
+    @abstractmethod
+    def connect(self) -> bool: ...
+    @abstractmethod
+    def get_account_balance(self) -> float: ...
+    @abstractmethod
+    def get_equity(self) -> float: ...
+    @abstractmethod
+    def get_history(self, days: int = 1): ...
+    @abstractmethod
+    def get_ohlc(self, symbol: str, timeframe: str, count: int): ...
+    @abstractmethod
+    def get_open_positions(self, symbol: str = None): ...
+    @abstractmethod
+    def open_position(self, order: Order) -> bool: ...
+    @abstractmethod
+    def close_all(self, symbol: str = None): ...
+    @abstractmethod
+    def symbol_info(self, symbol: str): ...
+    @abstractmethod
+    def disconnect(self): ...

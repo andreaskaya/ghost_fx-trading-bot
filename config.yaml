@@ -1,0 +1,23 @@
+broker:
+  type: mt5                # mt5 | binance | autre connecteur
+  login: 12345678
+  password: "votre_mdp"
+  server: "ICMarkets-Demo"
+  path: "C:/Program Files/MetaTrader 5/terminal64.exe"
+
+trading:
+  symbols: ["EURUSD", "GBPUSD", "XAUUSD"]
+  timeframe_swing: "H4"
+  timeframe_scalping: "M5"
+  mode: swing              # swing | scalping | both
+  magic_number: 20261130
+
+risk:
+  risk_per_trade: 1.0      # % du capital risqué par trade
+  max_daily_loss_pct: 4.0  # stop quotidien (marge sous la limite prop firm de 5%)
+  max_total_drawdown_pct: 8.0  # marge sous la limite de 10%
+  max_open_positions: 3
+  max_consecutive_losses: 3   # pause après 3 pertes
+  daily_profit_target_pct: 2.0  # arrêt une fois l'objectif atteint (prudent)
+  use_stop_loss: true
+  rr_ratio: 2.0             # take profit = 2x stop loss
