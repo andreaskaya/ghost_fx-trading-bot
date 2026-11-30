@@ -1,6 +1,7 @@
 import time, logging
 import pandas as pd
 from core.broker import Order
+from core.risk import RiskManager
 from core.strategies import swing_signal, scalping_signal
 
 log = logging.getLogger("bot")
@@ -9,8 +10,9 @@ class TradingBot:
     def __init__(self, broker, cfg: dict):
         self.broker = broker
         self.cfg = cfg
-        from core.risk import RiskManager
         self.risk = RiskManager(broker, cfg)
+        self.running = False
+        self.last_message = "Robot initialisé"
 
     def _ohlc(self, symbol, tf):
         rates = self.broker.get_ohlc(symbol, tf)
@@ -20,7 +22,7 @@ class TradingBot:
         info = self.broker.symbol_info(symbol)
         if info is None:
             return
-        df = self._ohlc(symbol, signal_tf if signal_tf != "scalp" else "M5")
+        df = self._ohlc(symbol, self.cfg["trading"]["timeframe_scalping"] if signal_tf == "scalp" else self.cfg["trading"]["timeframe_swing"])
         if df is None or len(df) < 60:
             return
         price = df.close.iloc[-1]
@@ -38,20 +40,22 @@ class TradingBot:
             sl=round(sl, info.digits), tp=round(tp, info.digits),
             comment=f"bot-{signal_tf}",
         ))
-        log.info(f"{'OK' if ok else 'ECHEC'} {side.upper()} {symbol} "
-                 f"vol={volume:.2f} sl={sl:.{info.digits}f} tp={tp:.{info.digits}f}")
+        self.last_message = f"{'OK' if ok else 'ECHEC'} {side.upper()} {symbol} vol={volume:.2f}"
+        log.info(self.last_message)
 
     def run(self):
         log.info("Démarrage du robot...")
-        self.broker.connect()
+        self.running = True
+        self.last_message = "Robot démarré"
         symbols = self.cfg["trading"]["symbols"]
         mode = self.cfg["trading"]["mode"]
-        while True:
+        while self.running:
             try:
                 self.risk.update_consecutive_losses(self.broker.get_history(1))
                 allowed, reason = self.risk.trading_allowed()
                 if not allowed:
-                    log.info(f"Trading bloqué : {reason}")
+                    self.last_message = f"Trading bloqué : {reason}"
+                    log.info(self.last_message)
                     time.sleep(300)
                     continue
                 for sym in symbols:
@@ -69,9 +73,11 @@ class TradingBot:
                             self._execute(sym, sig, "scalp", 1.0)
                 time.sleep(60)
             except KeyboardInterrupt:
-                log.info("Arrêt demandé.")
                 break
             except Exception as e:
-                log.error(f"Erreur boucle : {e}")
+                self.last_message = f"Erreur boucle : {e}"
+                log.error(self.last_message)
                 time.sleep(30)
+        self.running = False
+        self.last_message = "Robot arrêté"
         self.broker.disconnect()
