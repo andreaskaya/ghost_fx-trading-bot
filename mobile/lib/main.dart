@@ -30,19 +30,34 @@ class ServerScreen extends StatefulWidget {
 }
 
 class _ServerScreenState extends State<ServerScreen> {
-  final _controller = TextEditingController(text: 'http://');
+  final _urlController = TextEditingController(text: 'http://');
+  final _keyController = TextEditingController();
+  bool _checking = false;
+  String? _error;
 
-  void _connect() {
-    final url = _controller.text.trim();
+  Future<void> _connect() async {
+    final url = _urlController.text.trim();
+    final key = _keyController.text.trim();
     if (url.isEmpty || !url.startsWith('http')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Entrez une URL valide (http://ip:8000)')),
-      );
+      setState(() => _error = 'Entrez une URL valide (http://ip:8000)');
+      return;
+    }
+    if (key.isEmpty) {
+      setState(() => _error = 'Entrez la clé API du serveur');
+      return;
+    }
+    setState(() { _checking = true; _error = null; });
+    final api = ApiService(url, key);
+    final ok = await api.ping();
+    if (!mounted) return;
+    setState(() => _checking = false);
+    if (!ok) {
+      setState(() => _error = 'Serveur injoignable ou clé API invalide');
       return;
     }
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => DashboardScreen(baseUrl: url)),
+      MaterialPageRoute(builder: (_) => DashboardScreen(baseUrl: url, apiKey: key)),
     );
   }
 
@@ -55,23 +70,40 @@ class _ServerScreenState extends State<ServerScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.trading_bots, size: 80, color: Color(0xFF00E5A0)),
+            const Icon(Icons.lock_outline, size: 64, color: Color(0xFF00E5A0)),
             const SizedBox(height: 24),
             const Text('Adresse du serveur du robot',
                 style: TextStyle(fontSize: 16)),
             const SizedBox(height: 12),
             TextField(
-              controller: _controller,
+              controller: _urlController,
               decoration: const InputDecoration(
                 hintText: 'http://ip-de-votre-vps:8000',
                 border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.url,
             ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _keyController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                hintText: 'Clé API',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.key),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+            ],
             const SizedBox(height: 24),
             FilledButton.icon(
-              onPressed: _connect,
-              icon: const Icon(Icons.link),
+              onPressed: _checking ? null : _connect,
+              icon: _checking
+                  ? const SizedBox(width: 18, height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.link),
               label: const Text('Se connecter'),
             ),
           ],
@@ -83,13 +115,14 @@ class _ServerScreenState extends State<ServerScreen> {
 
 class DashboardScreen extends StatefulWidget {
   final String baseUrl;
-  const DashboardScreen({super.key, required this.baseUrl});
+  final String apiKey;
+  const DashboardScreen({super.key, required this.baseUrl, required this.apiKey});
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  late final ApiService _api = ApiService(widget.baseUrl);
+  late final ApiService _api = ApiService(widget.baseUrl, widget.apiKey);
   Timer? _timer;
   Map<String, dynamic>? _status;
   String? _error;
@@ -139,11 +172,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
       appBar: AppBar(
         title: const Text('Ghost FX'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.emergency),
+            tooltip: 'Fermer toutes les positions',
+            onPressed: _busy ? null : () => _action(_api.closeAll),
+          ),
           IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
         ],
       ),
       body: _error != null && s == null
-          ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red)))
+          ? Center(child: Text(_error!, style: const TextStyle(color: Colors.redAccent)))
           : RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(
@@ -262,8 +300,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               foregroundColor: Colors.white,
             ),
           ),
-        ),
-        const SizedBox(width: 12),
+        ),\        const SizedBox(width: 12),
         Expanded(
           child: FilledButton.icon(
             onPressed: _busy ? null : () => _action(_api.start),

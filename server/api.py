@@ -1,18 +1,52 @@
-"""API REST du robot Ghost FX.
+"""API REST sécurisée du robot Ghost FX.
+
 À exécuter sur le serveur (VPS Windows avec MT5) :
+
+    # Générer une clé : python -c "import secrets; print(secrets.token_hex(32))"
+    set GHOSTFX_API_KEY=votre_cle_secrete
     uvicorn server.api:app --host 0.0.0.0 --port 8000
+
 L'application mobile se connecte ensuite à http://<ip-du-serveur>:8000
+en fournissant la même clé API (header X-API-Key).
 """
+import os
+import secrets
+
 import yaml
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from connectors.mt5_connector import MT5Connector
 from core.bot import TradingBot
 
-app = FastAPI(title="Ghost FX Bot API", version="1.0")
+# ------------------------------------------------------------------
+# Authentification : la clé est lue depuis la variable d'environnement
+# GHOSTFX_API_KEY (jamais commitée dans le dépôt).
+# ------------------------------------------------------------------
+API_KEY = os.environ.get("GHOSTFX_API_KEY", "")
+if not API_KEY:
+    raise RuntimeError(
+        "Variable d'environnement GHOSTFX_API_KEY manquante.\n"
+        "Générez une clé : python -c \"import secrets; print(secrets.token_hex(32))\"\n"
+        "Puis définissez-la avant de lancer le serveur."
+    )
+
+
+async def require_key(x_api_key: str = Header(default=None)) -> None:
+    """Toutes les routes exigent le header X-API-Key avec la clé valide."""
+    if not x_api_key or not secrets.compare_digest(x_api_key, API_KEY):
+        raise HTTPException(status_code=401, detail="Clé API invalide ou absente")
+
+
+app = FastAPI(
+    title="Ghost FX Bot API", version="1.1",
+    dependencies=[Depends(require_key)],  # appliqué à toutes les routes
+)
 app.add_middleware(
-    CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
+    CORSMiddleware,
+    allow_origins=["*"],  # en production : origine exacte de votre app
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 with open("config.yaml", encoding="utf-8") as f:
@@ -28,6 +62,12 @@ def _safe_float(fn, default=None):
         return float(v) if v is not None else default
     except Exception:
         return default
+
+
+@app.get("/ping")
+def ping():
+    """Test de connexion (nécessite aussi la clé API)."""
+    return {"status": "ok"}
 
 
 @app.post("/start")
@@ -75,7 +115,9 @@ def status():
 
 @app.post("/close-all")
 def close_all():
+    """Fermeture d'urgence de toutes les positions."""
     try:
+        broker.connect()
         broker.close_all()
         return {"status": "all_positions_closed"}
     except Exception as e:
