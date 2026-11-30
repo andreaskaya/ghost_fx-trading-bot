@@ -156,7 +156,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       await fn();
     } catch (_) {}
     await _refresh();
-    setState(() => _busy = false);
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
@@ -300,7 +300,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               foregroundColor: Colors.white,
             ),
           ),
-        ),\        const SizedBox(width: 12),
+        ),
+        const SizedBox(width: 12),
         Expanded(
           child: FilledButton.icon(
             onPressed: _busy ? null : () => _action(_api.start),
